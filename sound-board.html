@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Stumpwick sound board (dev audition)</title>
+<style>
+  body {
+    font: 16px system-ui;
+    margin: 20px;
+    max-width: 760px;
+    background: #0b2230;
+    color: #e6f2f6;
+  }
+  button {
+    margin: 3px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    border: 0;
+    background: #2f7fa8;
+    color: #fff;
+    font-weight: 700;
+  }
+  h2 {
+    margin-top: 22px;
+  }
+  code {
+    color: #ffd98a;
+  }
+</style>
+<h1>Stumpwick sound board</h1>
+<p>
+  Curated CC0 samples (Kenney packs; music &quot;Calm5 - Summer Memories&quot; by Juhani Junkala, JRPG
+  Pack 4 Calm from OpenGameArt, CC0), see <code>docs/AUDIO-SOURCES.md</code>. Measured, not yet heard:
+  please listen. The game applies pitch &plusmn;3 %, volume &plusmn;1.5 dB and runs everything through a
+  make-up gain, limiter and soft clip. The lay thunk is the cue of every move; the walk patter ticks
+  per hop and sits clearly under it; the sink gurgle + one splash per sunk plank follow a lift off a
+  mossy stump; the refused tock is very quiet and rate-limited.
+</p>
+<div id="b"></div>
+<script>
+  const POOLS = {
+    lift: ['lift1', 'lift2', 'lift3'],
+    lay: ['lay1', 'lay2', 'lay3', 'lay4'],
+    walk: ['walk1', 'walk2', 'walk3'],
+    sink: ['sink1'],
+    splash: ['splash1', 'splash2'],
+    lantern: ['lantern1'],
+    refuse: ['refuse1'],
+    stuck: ['stuck1'],
+    win: ['win'],
+    undo: ['undo1', 'undo2'],
+    restart: ['restart1'],
+    hint: ['hint1'],
+    star: ['star'],
+    coin: ['coin1'],
+    tap: ['tap1', 'tap2'],
+    open: ['open'],
+  };
+  const LADDERS = {
+    star: ['3 stars (rising)', [0, 4, 7], 260],
+    coin: ['3 coin dings', [0, 3, 5], 110],
+  };
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const ext = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')
+    ? 'ogg'
+    : 'm4a';
+  let music = null;
+  async function buf(n) {
+    const r = await fetch(`./audio/${n}.${ext}`);
+    return ctx.decodeAudioData(await r.arrayBuffer());
+  }
+  function play(b, rate = 1) {
+    const s = ctx.createBufferSource();
+    s.buffer = b;
+    s.playbackRate.value = rate;
+    s.connect(ctx.destination);
+    s.start();
+    return s;
+  }
+  const root = document.getElementById('b');
+  for (const [cue, files] of Object.entries(POOLS)) {
+    const h = document.createElement('h2');
+    h.textContent = cue;
+    root.append(h);
+    for (const f of files) {
+      const b = document.createElement('button');
+      b.textContent = f;
+      b.onclick = async () => {
+        ctx.resume();
+        play(await buf(f));
+      };
+      root.append(b);
+    }
+    const L = LADDERS[cue];
+    if (L) {
+      const b = document.createElement('button');
+      b.textContent = L[0];
+      b.onclick = async () => {
+        ctx.resume();
+        const xs = await Promise.all(files.map(buf));
+        L[1].forEach((st, k) =>
+          setTimeout(() => play(xs[k % xs.length], 2 ** (st / 12)), k * L[2]),
+        );
+      };
+      root.append(b);
+    }
+  }
+  const h = document.createElement('h2');
+  h.textContent = 'music (loop)';
+  root.append(h);
+  const mb = document.createElement('button');
+  mb.textContent = 'play / stop';
+  mb.onclick = async () => {
+    ctx.resume();
+    if (music) {
+      music.stop();
+      music = null;
+      return;
+    }
+    const s = play(await buf('music'));
+    s.loop = true;
+    music = s;
+  };
+  root.append(mb);
+</script>
